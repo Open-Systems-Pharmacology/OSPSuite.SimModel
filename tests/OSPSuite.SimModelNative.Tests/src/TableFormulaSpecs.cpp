@@ -58,3 +58,25 @@ TEST_F(when_creating_for_given_table, should_set_restart_timepoints)
    EXPECT_DOUBLE_EQ(5.0, restartTimePoints[1]);
    EXPECT_DOUBLE_EQ(40.0, restartTimePoints[2]);
 }
+
+TEST_F(when_creating_for_given_table, should_return_the_slope_as_derivative_if_derived_values_are_not_used)
+{
+   _formula.SetUseDerivedValues(false);
+   _formula.CallCacheValues();
+
+   EXPECT_DOUBLE_EQ(0.0, _formula.GetDerivative(-1));
+   EXPECT_DOUBLE_EQ(2.0, _formula.GetDerivative(0));
+   EXPECT_DOUBLE_EQ(2.0, _formula.GetDerivative(0.5));
+   EXPECT_DOUBLE_EQ(0.25, _formula.GetDerivative(3));
+   EXPECT_DOUBLE_EQ(0.2, _formula.GetDerivative(10));
+   EXPECT_DOUBLE_EQ(0.0, _formula.GetDerivative(30));
+   EXPECT_DOUBLE_EQ(2.0, _formula.GetDerivative(40.5));
+   EXPECT_DOUBLE_EQ(0.0, _formula.GetDerivative(41));
+   EXPECT_DOUBLE_EQ(0.0, _formula.GetDerivative(42));
+}
+
+TEST_F(when_creating_for_given_table, should_return_zero_as_derivative_if_derived_values_are_used)
+{
+   EXPECT_DOUBLE_EQ(0.0, _formula.GetDerivative(0.5));
+   EXPECT_DOUBLE_EQ(0.0, _formula.GetDerivative(3));
+}

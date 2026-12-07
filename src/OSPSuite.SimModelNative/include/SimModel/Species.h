@@ -68,6 +68,9 @@ namespace SimModelNative
       void DE_Rhs(double* ydot, const double* y, const double time);
       void DE_Jacobian(double** jacobian, const double* y, const double time);
 
+      //same as DE_Jacobian for a matrix that consists only of the row of this variable
+      void DE_JacobianRow(double** jacobianRow, const double* y, const double time);
+
       //set all species values = species initial value
       //(for species constant during simulation)
       void FillWithInitialValue(const double* speciesInitialValuesUnscaled);
@@ -94,6 +97,9 @@ namespace SimModelNative
 
       //checks if RHS of the current variable depends on the DE Variable with given index (using cached info)
       bool RHSDependsOn(int DE_VariableIndex) const;
+
+      int RHSNoOfUsedVariables() const;
+      const int* RHSUsedVariablesIndices() const;
 
       //Return dependency info of the RHS of the given variable
       std::vector<bool> RHSDependencyVector(int numberOfVariables);

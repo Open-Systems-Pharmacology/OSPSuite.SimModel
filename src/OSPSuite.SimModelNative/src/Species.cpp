@@ -252,6 +252,12 @@ namespace SimModelNative
          _rhsFormulaList[i]->DE_Jacobian(jacobian, y, time, m_ODEIndex, _DEScaleFactorInv);
    }
 
+   void Species::DE_JacobianRow(double** jacobianRow, const double* y, const double time)
+   {
+      for (int i = 0; i < _rhsFormulaListSize; i++)
+         _rhsFormulaList[i]->DE_Jacobian(jacobianRow, y, time, 0, _DEScaleFactorInv);
+   }
+
    Formula* Species::DE_Jacobian(const int iEquation)
    {
       SumFormula* s = new SumFormula();
@@ -286,6 +292,16 @@ namespace SimModelNative
       }
 
       return false;
+   }
+
+   int Species::RHSNoOfUsedVariables() const
+   {
+      return _RHS_noOfUsedVariables;
+   }
+
+   const int* Species::RHSUsedVariablesIndices() const
+   {
+      return _RHS_UsedVariablesIndices;
    }
 
    void Species::FillWithInitialValue(const double* speciesInitialValuesUnscaled)

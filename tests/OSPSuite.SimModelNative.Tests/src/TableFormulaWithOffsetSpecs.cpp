@@ -82,3 +82,20 @@ TEST_F(when_creating_for_given_table_with_offset, should_set_restart_timepoints)
    EXPECT_DOUBLE_EQ(5.0 + _offset, restartTimePoints[1]);
    EXPECT_DOUBLE_EQ(40.0 + _offset, restartTimePoints[2]);
 }
+
+TEST_F(when_creating_for_given_table_with_offset, should_add_the_derivative_with_respect_to_a_sensitivity_parameter_used_as_offset_to_the_jacobian)
+{
+   _tableFormula.SetUseDerivedValues(false);
+   _tableFormula.CallCacheValues();
+   _offsetObject.SetCalculateSensitivity(true);
+   _offsetObject.SetSensitivityJacobianColumn(1);
+
+   double jacobianRow[2] = { 0.0, 0.0 };
+   double* jacobian[2] = { &jacobianRow[0], &jacobianRow[1] };
+   const double preFactor = 2.0;
+   _formula.DE_Jacobian(jacobian, nullptr, 3 + _offset, 0, preFactor);
+
+   EXPECT_TRUE(_formula.HasCompleteJacobian());
+   EXPECT_DOUBLE_EQ(0.0, jacobianRow[0]);
+   EXPECT_DOUBLE_EQ(-preFactor * 0.25, jacobianRow[1]);
+}

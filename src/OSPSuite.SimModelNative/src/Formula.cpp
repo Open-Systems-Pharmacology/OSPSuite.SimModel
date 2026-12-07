@@ -19,6 +19,11 @@ namespace SimModelNative
       return formulaInfo;
    }
 
+   bool Formula::HasCompleteJacobian()
+   {
+      return true;
+   }
+
    bool Formula::IsRefIndependent(double& value)
    {
       throw ErrorData(ErrorData::ED_ERROR, "Formula::IsRefIndependent", "Function Formula::IsRefIndependent may not be called");

@@ -447,4 +447,22 @@ namespace SimModelNative
       return DE_Compute(NULL, argument, USE_SCALEFACTOR);
    }
 
+   double TableFormula::GetDerivative(double argument)
+   {
+      //in derived mode the formula value is piecewise constant
+      if (_useDerivedValues)
+         return 0.0;
+
+      if ((argument < _X_values[0]) || (argument >= _X_values[_numberOfValuePoints - 1]))
+         return 0.0;
+
+      for (int i = 1; i < _numberOfValuePoints; i++)
+      {
+         if (argument < _X_values[i])
+            return _derivedValues[i - 1];
+      }
+
+      return 0.0;
+   }
+
 }//.. end "namespace SimModelNative"

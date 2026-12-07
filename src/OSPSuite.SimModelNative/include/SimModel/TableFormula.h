@@ -74,6 +74,9 @@ namespace SimModelNative
 
       //get table formula value for the argument passed
       double GetValue(double argument);
+
+      //derivative of the table formula value with respect to its argument
+      double GetDerivative(double argument);
    };
 
 }//.. end "namespace SimModelNative"

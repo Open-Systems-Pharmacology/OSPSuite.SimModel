@@ -74,6 +74,24 @@ namespace SimModelNative
 
       TObjectList<Parameter> _sensitivityParameters; //cache for speedup
 
+      //---- dRHS/dy (compressed by rows) and dRHS/dp at one (t, y),
+      //     used for the RHS of the sensitivity equations
+      std::vector<int> _dRhs_dy_RowStarts;
+      std::vector<int> _dRhs_dy_Columns;
+      std::vector<double> _dRhs_dy;
+      std::vector<double> _dRhs_dp; //[NoOf_Sensitivity_Parameters] x [NoOf_ODE_Variables]
+      bool _sensitivityJacobianIsValid;
+      double _sensitivityJacobianTime;
+      std::vector<double> _sensitivityJacobianY;
+
+      //one row of [dRHS/dy | dRHS/dp], presented to DE_Jacobian as a matrix with a single row
+      std::vector<double> _jacobianRow;
+      std::vector<double*> _jacobianRowColumns;
+
+      void setupSensitivityRhs();
+      void updateSensitivityJacobian(double t, const double* y);
+      void setSensitivityJacobianColumns(bool set);
+
       double** redimSensitivityMatrix(void);
 
       void storeSensitivityValues(int timeStepNumber, double** sensitivityValues);

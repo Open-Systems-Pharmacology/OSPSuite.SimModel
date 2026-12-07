@@ -18,6 +18,10 @@ namespace SimModelNative
       bool _calculateSensitivity;
       bool _isUsedInSimulation;
 
+      //Jacobian column that receives the derivatives with respect to this parameter
+      //(only set while the RHS of the sensitivity equations is calculated)
+      int _sensitivityJacobianColumn;
+
       std::string _shortUniqueName;
       std::string getFormulaXMLAttributeName();
       void FillInfoWithParameterSpecificProperties(ParameterInfo& info);
@@ -31,6 +35,8 @@ namespace SimModelNative
 
       bool CalculateSensitivity() const;
       void SetCalculateSensitivity(bool calculateSensitivity);
+
+      void SetSensitivityJacobianColumn(int column);
 
       bool IsUsedInSimulation() const;
       void SetIsUsedInSimulation(bool isUsedInSimulation);

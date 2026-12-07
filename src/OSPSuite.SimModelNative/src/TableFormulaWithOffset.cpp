@@ -96,6 +96,28 @@ namespace SimModelNative
       double offset = _offsetObject->GetValue(y, time, USE_SCALEFACTOR);
 
       _tableObject->DE_Jacobian(jacobian, y, time - offset, iEquation, preFactor);
+
+      const bool forCurrentRunOnly = true;
+      if (_offsetObject->IsConstant(forCurrentRunOnly))
+         return;
+
+      //TODO offsets which are not parameters are not taken into account (s. HasCompleteJacobian)
+      if (dynamic_cast<Parameter*>(_offsetObject) == NULL)
+         return;
+
+      TableFormula* tableFormula = dynamic_cast<TableFormula*>(_tableObject->GetFormula());
+      if (tableFormula == NULL)
+         return; //table object is constant
+
+      //Formula:    (R)  = Table(time - Offset)
+      //Derivative: (R)' = -Table'(time - Offset) * (Offset)'
+      _offsetObject->DE_Jacobian(jacobian, y, time, iEquation, -preFactor * tableFormula->GetDerivative(time - offset));
+   }
+
+   bool TableFormulaWithOffset::HasCompleteJacobian()
+   {
+      const bool forCurrentRunOnly = true;
+      return _offsetObject->IsConstant(forCurrentRunOnly) || dynamic_cast<Parameter*>(_offsetObject) != NULL;
    }
 
    Formula* TableFormulaWithOffset::DE_Jacobian(const int iEquation)
