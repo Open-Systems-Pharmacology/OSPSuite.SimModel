@@ -6,6 +6,7 @@
 
 #include "DynamicLibrary.h"
 
+#include <algorithm>
 #include <cmath>
 #include <ctime>
 #include <vector>
@@ -70,6 +71,9 @@ namespace SimModelNative
 
       _lowerHalfBandWidth = 0;
       _upperHalfBandWidth = 0;
+
+      _sensitivityJacobianIsValid = false;
+      _sensitivityJacobianTime = 0.0;
    }
 
    bool DESolver::UseBandLinearSolver()
@@ -229,6 +233,7 @@ namespace SimModelNative
 
          //cache sensitivity parameters
          _sensitivityParameters = _parentSim->SensitivityParameters();
+         setupSensitivityRhs();
 
          //---- allocate memory for solution and switch updated solution
          solution = new double[m_ODE_NumUnknowns];
@@ -375,6 +380,9 @@ namespace SimModelNative
 
                // Reset ODE system (we solve a new one)
                iResultflag = pSolver->ReInit(solverOutputTime, new_initialvalues_vec);
+
+               //formulas and parameter values might have been changed by the switches
+               _sensitivityJacobianIsValid = false;
 
                if (iResultflag != DE_NOERROR)
                   throw ErrorData(ErrorData::ED_ERROR, ERROR_SOURCE, pSolver->GetSolverErrMsg(iResultflag));
@@ -706,30 +714,111 @@ namespace SimModelNative
       return JACOBIAN_OK;
    }
 
+   void DESolver::setupSensitivityRhs()
+   {
+      _sensitivityJacobianIsValid = false;
+
+      if (_sensitivityParameters.size() == 0 || !IsSet_ODESensitivityRhsFunction())
+         return;
+
+      const int numberOfParameters = _sensitivityParameters.size();
+
+      _dRhs_dy_RowStarts.assign(1, 0);
+      _dRhs_dy_Columns.clear();
+
+      for (int i = 0; i < m_ODE_NumUnknowns; i++)
+      {
+         const int* usedVariables = m_ODEVariables[i]->RHSUsedVariablesIndices();
+         _dRhs_dy_Columns.insert(_dRhs_dy_Columns.end(), usedVariables, usedVariables + m_ODEVariables[i]->RHSNoOfUsedVariables());
+         _dRhs_dy_RowStarts.push_back((int)_dRhs_dy_Columns.size());
+      }
+
+      _dRhs_dy.assign(_dRhs_dy_Columns.size(), 0.0);
+      _dRhs_dp.assign((size_t)numberOfParameters * m_ODE_NumUnknowns, 0.0);
+      _sensitivityJacobianY.assign(m_ODE_NumUnknowns, 0.0);
+
+      _jacobianRow.assign(m_ODE_NumUnknowns + numberOfParameters, 0.0);
+      _jacobianRowColumns.resize(_jacobianRow.size());
+      for (size_t j = 0; j < _jacobianRow.size(); j++)
+         _jacobianRowColumns[j] = &_jacobianRow[j];
+   }
+
+   void DESolver::setSensitivityJacobianColumns(bool set)
+   {
+      for (int i = 0; i < _sensitivityParameters.size(); i++)
+         _sensitivityParameters[i]->SetSensitivityJacobianColumn(set ? m_ODE_NumUnknowns + i : DE_INVALID_INDEX);
+   }
+
+   void DESolver::updateSensitivityJacobian(double t, const double* y)
+   {
+      if (_sensitivityJacobianIsValid && t == _sensitivityJacobianTime &&
+         std::equal(y, y + m_ODE_NumUnknowns, _sensitivityJacobianY.begin()))
+         return;
+
+      _sensitivityJacobianIsValid = false;
+
+      const int numberOfParameters = _sensitivityParameters.size();
+
+      //The columns may only be set here: every other Jacobian has just one column per ODE variable
+      setSensitivityJacobianColumns(true);
+
+      try
+      {
+         for (int i = 0; i < m_ODE_NumUnknowns; i++)
+         {
+            m_ODEVariables[i]->DE_JacobianRow(_jacobianRowColumns.data(), y, t);
+
+            for (int idx = _dRhs_dy_RowStarts[i]; idx < _dRhs_dy_RowStarts[i + 1]; idx++)
+            {
+               double& value = _jacobianRow[_dRhs_dy_Columns[idx]];
+               _dRhs_dy[idx] = value;
+               value = 0.0;
+            }
+
+            for (int j = 0; j < numberOfParameters; j++)
+            {
+               double& value = _jacobianRow[m_ODE_NumUnknowns + j];
+               _dRhs_dp[(size_t)j * m_ODE_NumUnknowns + i] = value;
+               value = 0.0;
+            }
+
+            //fails if the RHS depends on a variable which is not part of its cached used variables
+            assert(std::count(_jacobianRow.begin(), _jacobianRow.end(), 0.0) == (long long)_jacobianRow.size());
+         }
+      }
+      catch (...)
+      {
+         setSensitivityJacobianColumns(false);
+         throw;
+      }
+
+      setSensitivityJacobianColumns(false);
+
+      _sensitivityJacobianTime = t;
+      std::copy(y, y + m_ODE_NumUnknowns, _sensitivityJacobianY.begin());
+      _sensitivityJacobianIsValid = true;
+   }
+
    Sensitivity_Rhs_Return_Value DESolver::ODESensitivityRhsFunction(double t, const double* y, double* ydot,
       int iS, const double* yS, double* ySdot, void* f_data)
    {
-      throw "Not implemented yet";
+      updateSensitivityJacobian(t, y);
 
-      //		//fill the RHS of the ODE variables first
-      //		Rhs_Return_Value odeRHSReturnValue = ODERhsFunction(t, y, ydot, f_data);
-      //
-      //		if (odeRHSReturnValue == RHS_FAILED)
-      //			return SENSITIVITY_RHS_FAILED;
-      //
-      //		if (odeRHSReturnValue == RHS_RECOVERABLE_ERROR)
-      //			return SENSITIVITY_RHS_RECOVERABLE_ERROR;
-      //
-      //		//just in case (return value should be ok now)
-      //		if (odeRHSReturnValue != RHS_OK)
-      //			throw ErrorData(ErrorData::ED_ERROR, ERROR_SOURCE, "ODERhsFunction return unknown exit code");
-      //
-      //		throw ErrorData(ErrorData::ED_ERROR, ERROR_SOURCE, "ODESensitivityRhsFunction not implemented yet");
-      //
-      //		//-------------------------------------------------
-      //		// 1. Get cached values
-      //		//-------------------------------------------------
+      const double* dRhs_dp = &_dRhs_dp[(size_t)iS * m_ODE_NumUnknowns];
 
+      for (int i = 0; i < m_ODE_NumUnknowns; i++)
+      {
+         double value = dRhs_dp[i];
+
+         for (int idx = _dRhs_dy_RowStarts[i]; idx < _dRhs_dy_RowStarts[i + 1]; idx++)
+            value += _dRhs_dy[idx] * yS[_dRhs_dy_Columns[idx]];
+
+         ySdot[i] = value;
+      }
+
+      CheckForInfiniteValues(t, ySdot);
+
+      return SENSITIVITY_RHS_OK;
    }
 
    void DESolver::addJacobianTimeValueTriple(double t, const double* y, const double** Jacobian)
@@ -775,11 +864,18 @@ namespace SimModelNative
 
    bool DESolver::IsSet_ODESensitivityRhsFunction()
    {
-      return false; //TODO until implemented
-
-      //function may be called only if Jacobian calculation is activated
+      //the RHS of the sensitivity equations is calculated from the Jacobian
       if (!IsSet_ODEJacFunction())
          return false;
+
+      TObjectList<Formula>& formulas = _parentSim->Formulas();
+      for (int i = 0; i < formulas.size(); i++)
+      {
+         if (!formulas[i]->HasCompleteJacobian())
+            return false;
+      }
+
+      return true;
    }
 
    bool DESolver::IsSet_DDERhsFunction()

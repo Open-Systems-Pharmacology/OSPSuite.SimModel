@@ -22,6 +22,7 @@ namespace SimModelNative
       _isPersistable = false;
       _calculateSensitivity = false;
       _isUsedInSimulation = false;
+      _sensitivityJacobianColumn = DE_INVALID_INDEX;
    }
 
    Parameter::~Parameter(void)
@@ -45,6 +46,11 @@ namespace SimModelNative
    void Parameter::SetCalculateSensitivity(bool calculateSensitivity)
    {
       _calculateSensitivity = calculateSensitivity;
+   }
+
+   void Parameter::SetSensitivityJacobianColumn(int column)
+   {
+      _sensitivityJacobianColumn = column;
    }
 
    bool Parameter::IsUsedInSimulation() const
@@ -106,6 +112,12 @@ namespace SimModelNative
    {
       if (preFactor == 0.0)
          return;
+
+      if (_sensitivityJacobianColumn != DE_INVALID_INDEX)
+      {
+         MATRIX_ELEM(jacobian, iEquation, _sensitivityJacobianColumn) += preFactor;
+         return;
+      }
 
       if (!_valueFormula)
          return; //nothing to do (constant parameter)

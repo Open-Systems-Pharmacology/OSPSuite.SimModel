@@ -46,6 +46,10 @@ namespace SimModelNative
 
       virtual double DE_Compute(const double* y, const double time, ScaleFactorUsageMode scaleFactorMode) = 0;
       virtual void DE_Jacobian(double** jacobian, const double* y, const double time, const int iEquation, const double preFactor) = 0;
+
+      //false if DE_Jacobian does not cover all dependencies of the formula on DE variables and parameters
+      virtual bool HasCompleteJacobian();
+
       virtual void SetQuantityReference(const QuantityReference& quantityReference) = 0;
 
       //////////////////////////////////

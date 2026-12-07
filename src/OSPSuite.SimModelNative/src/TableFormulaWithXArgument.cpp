@@ -110,12 +110,25 @@ namespace SimModelNative
       if (_XArgumentObject->IsConstant(forCurrentRunOnly))
          return;
 
-      //TODO if X-argument is time dependent but not ODE-variables-dependent, 
-      //     everything is OK
-      // If it's ODE-variables-dependent: either an exception must be thrown or
-      // the Jacobian-Calculation must take it into account
+      //TODO X arguments which are not parameters are not taken into account (s. HasCompleteJacobian)
+      if (dynamic_cast<Parameter*>(_XArgumentObject) == NULL)
+         return;
 
-      //throw ErrorData(ErrorData::ED_ERROR, ERROR_SOURCE, "Table formula with X argument does not support time dependent argument objects");
+      TableFormula* tableFormula = dynamic_cast<TableFormula*>(_tableObject->GetFormula());
+      if (tableFormula == NULL)
+         return; //table object is constant
+
+      //Formula:    (R)  = Table(XArgument)
+      //Derivative: (R)' = Table'(XArgument) * (XArgument)'
+      double argument = _XArgumentObject->GetValue(y, time, USE_SCALEFACTOR);
+
+      _XArgumentObject->DE_Jacobian(jacobian, y, time, iEquation, preFactor * tableFormula->GetDerivative(argument));
+   }
+
+   bool TableFormulaWithXArgument::HasCompleteJacobian()
+   {
+      const bool forCurrentRunOnly = true;
+      return _XArgumentObject->IsConstant(forCurrentRunOnly) || dynamic_cast<Parameter*>(_XArgumentObject) != NULL;
    }
 
    Formula* TableFormulaWithXArgument::DE_Jacobian(const int iEquation)

@@ -689,13 +689,16 @@ namespace OSPSuite.SimModel.Tests
       }
    }
 
-   public class
-      when_solving_cvsRoberts_FSA_dns_with_sensitivity_Sensitivity_RHS_function_not_set : concern_for_Simulation
+   public abstract class when_solving_cvsRoberts_FSA_dns_with_sensitivity : concern_for_Simulation
    {
       private const int _numberOfTimeSteps = 2;
       private const int _numberOfUnknowns = 3;
       private const int _numberOfSensitivityParameters = 3;
       private double[,,] _expectedSensitivities;
+
+      //The RHS function of the sensitivity equations is calculated from the Jacobian.
+      //Without Jacobian, the solver approximates it by finite differences
+      protected abstract bool UseJacobian { get; }
 
       protected override void Because()
       {
@@ -712,11 +715,17 @@ namespace OSPSuite.SimModel.Tests
                param.CalculateSensitivity = true;
                variableParameters.Add(param);
             }
+            else if (param.EntityId.Equals("UseJacobian"))
+            {
+               param.Value = UseJacobian ? 1 : 0;
+               variableParameters.Add(param);
+            }
          }
 
          sut.VariableParameters = variableParameters;
 
          sut.FinalizeSimulation();
+         sut.SetParameterValues();
          sut.RunSimulation();
       }
 
@@ -765,15 +774,9 @@ namespace OSPSuite.SimModel.Tests
             }
          };
 
-         //---- TODO ------------------------------------------------------
-         //Test passes with relTol 1e-2 but fails already with relTol 1e-3
-         //This should be investigated further! Deviation seems too high for me
-         //
-         //Test output with relTol=1e-3:
-         //    Time step: 1 Variable: 1 Parameter: 2 Expected sensitivity: 9,4831E-08 Returned sensitivity: 9,54238142897576E-08
-         //    9,54238142897576E-08 and 9,4831E-08 are not equal within relative tolerance 0,001
-         //----------------------------------------------------------------
-         const double relTol = 1e-2; //max. allowed relative deviation 1%
+         //The expected values were calculated with relTol 1e-4 and are not more accurate than that: e.g. dy1/dp2
+         //at time step 1 is expected as 9.4831E-08, but converges to 9.542E-08 when the tolerances are reduced
+         const double relTol = 1e-2;
 
          for (var i = 0; i < _numberOfTimeSteps; i++)
          {
@@ -839,6 +842,51 @@ namespace OSPSuite.SimModel.Tests
 
          checkSensitivities(dy1_dp1, dy1_dp2, dy1_dp3, dy2_dp1, dy2_dp2, dy2_dp3, dy3_dp1, dy3_dp2, dy3_dp3, dObs1_dp1,
             dObs1_dp2, dObs1_dp3);
+      }
+   }
+
+   public class when_solving_cvsRoberts_FSA_dns_with_sensitivity_Sensitivity_RHS_function_set : when_solving_cvsRoberts_FSA_dns_with_sensitivity
+   {
+      protected override bool UseJacobian => true;
+   }
+
+   public class when_solving_cvsRoberts_FSA_dns_with_sensitivity_Sensitivity_RHS_function_not_set : when_solving_cvsRoberts_FSA_dns_with_sensitivity
+   {
+      protected override bool UseJacobian => false;
+   }
+
+   public class when_calculating_sensitivities_with_the_Jacobian_for_a_parameter_used_in_observers : concern_for_Simulation
+   {
+      private double[] _observerValues;
+      private double[] _observerValuesWithoutSensitivity;
+
+      protected override void Because()
+      {
+         _observerValues = observerValues(calculateSensitivity: true);
+
+         sut.Dispose();
+         sut = new Simulation();
+         _observerValuesWithoutSensitivity = observerValues(calculateSensitivity: false);
+      }
+
+      private double[] observerValues(bool calculateSensitivity)
+      {
+         LoadSimulation("ObserverSensitivity");
+         var f = sut.ParameterProperties.First(x => x.EntityId.Equals("f"));
+         f.CalculateSensitivity = calculateSensitivity;
+         sut.VariableParameters = new List<ParameterProperties> { f };
+         sut.FinalizeSimulation();
+         sut.RunSimulation();
+
+         return sut.AllValues.First(x => x.Path.EndsWith("ObsScaledOffset")).Values;
+      }
+
+      //s. https://github.com/Open-Systems-Pharmacology/OSPSuite.SimModel/issues/223
+      [Observation]
+      public void should_not_change_the_observer_values()
+      {
+         _observerValues.Length.ShouldBeGreaterThan(1);
+         _observerValues.ShouldOnlyContainInOrder(_observerValuesWithoutSensitivity);
       }
    }
 

@@ -50,6 +50,7 @@ namespace SimModelNative
 
       double DE_Compute(const double* y, const double time, ScaleFactorUsageMode scaleFactorMode);
       void DE_Jacobian(double** jacobian, const double* y, const double time, const int iEquation, const double preFactor);
+      bool HasCompleteJacobian();
       virtual Formula* DE_Jacobian(const int iEquation);
       virtual Formula* clone();
       virtual Formula* RecursiveSimplify();

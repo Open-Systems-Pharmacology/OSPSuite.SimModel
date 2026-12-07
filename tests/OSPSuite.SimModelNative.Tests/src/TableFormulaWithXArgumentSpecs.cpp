@@ -101,3 +101,20 @@ TEST_F(when_creating_for_given_table_with_non_time_dependent_xargument, should_r
    std::vector<double> restartTimePoints = _formula.RestartTimePoints();
    EXPECT_TRUE(restartTimePoints.empty());
 }
+
+TEST_F(when_creating_for_given_table_with_non_time_dependent_xargument, should_add_the_derivative_with_respect_to_a_sensitivity_parameter_used_as_xargument_to_the_jacobian)
+{
+   UseDerivedValues(false);
+   _xArgumentObject.SetConstantValue(3);
+   _xArgumentObject.SetCalculateSensitivity(true);
+   _xArgumentObject.SetSensitivityJacobianColumn(1);
+
+   double jacobianRow[2] = { 0.0, 0.0 };
+   double* jacobian[2] = { &jacobianRow[0], &jacobianRow[1] };
+   const double preFactor = 2.0;
+   _formula.DE_Jacobian(jacobian, nullptr, 0.0, 0, preFactor);
+
+   EXPECT_TRUE(_formula.HasCompleteJacobian());
+   EXPECT_DOUBLE_EQ(0.0, jacobianRow[0]);
+   EXPECT_DOUBLE_EQ(preFactor * 0.25, jacobianRow[1]);
+}
